@@ -1,0 +1,47 @@
+name: E-Tab 4 kernel build
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+
+    steps:
+      - name: Download kernel kit
+        run: |
+          mkdir -p work
+          curl -L --fail --retry 3 \
+            -o work/kit.tar.gz \
+            "https://files.manuscdn.com/user_upload_by_module/session_file/310519664027440293/LbUhoJkSMDVVsNNc.gz"
+          tar -xzf work/kit.tar.gz -C work
+
+      - name: Find source
+        run: |
+          find work -name Makefile -print
+          find work -path '*/arch/arm/configs/mehmet_defconfig' -print
+
+      - name: Install compiler
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            bc bison flex libssl-dev \
+            gcc-arm-linux-gnueabi \
+            binutils-arm-linux-gnueabi
+
+      - name: Build zImage
+        run: |
+          SRC=$(dirname "$(find work -name Makefile | head -n 1)")
+          OUT="$PWD/out"
+          make -C "$SRC" O="$OUT" ARCH=arm \
+            CROSS_COMPILE=arm-linux-gnueabi- \
+            mehmet_defconfig
+          make -C "$SRC" O="$OUT" ARCH=arm \
+            CROSS_COMPILE=arm-linux-gnueabi- \
+            -j"$(nproc)" zImage
+
+      - name: Upload zImage
+        uses: actions/upload-artifact@v4
+        with:
+          name: etab4-zImage
+          path: out/arch/arm/boot/zImage
